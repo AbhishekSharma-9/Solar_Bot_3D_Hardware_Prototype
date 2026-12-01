@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solar Panel Cleaning Crawler Robot — 3D Hardware Wiring Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      margin: 0;
+      overflow: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Floating 3D HTML Labels */
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease;
+    }
+    .label-3d::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid rgba(15, 23, 42, 0.88);
+    }
+    .wire-card.active {
+      border-color: #38bdf8;
+      background: rgba(14, 165, 233, 0.14);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col lg:flex-row overflow-hidden">
+
+  <!-- ==================== LEFT / TOP: 3D INTERACTIVE VIEWPORT ==================== -->
+  <div id="viewport-wrapper" class="relative w-full h-[48vh] lg:h-full lg:w-[65%] bg-[#0b1120] overflow-hidden select-none">
+    <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+    <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- Top-Left Brand & Camera Presets -->
+    <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto flex items-center gap-2 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl shadow-lg">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <div class="text-xs font-bold tracking-wide text-white leading-tight">SOLAR BOT 3D WIRING GUIDE</div>
+          <div class="text-[10px] text-slate-400">Drag to rotate • Scroll to zoom • Click any part</div>
+        </div>
+      </div>
+
+      <!-- Camera Presets & Label Toggle -->
+      <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1 rounded-xl shadow-lg">
+        <button onclick="setCameraPreset('full')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">Full Bot</button>
+        <button onclick="setCameraPreset('top')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">Top View</button>
+        <button onclick="setCameraPreset('power')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">Power &amp; Buck</button>
+        <button onclick="setCameraPreset('l298n')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">L298N &amp; Motors</button>
+        <button onclick="setCameraPreset('relay')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">Relay &amp; Pump</button>
+        <button onclick="setCameraPreset('wifi')" class="cam-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white transition">Wi-Fi Bridge</button>
+        <button id="toggle-labels-btn" onclick="toggleLabels()" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-sky-600/90 hover:bg-sky-500 text-white transition">Labels: ON</button>
+      </div>
+    </div>
+
+    <!-- Bottom Voltage Zone Filter Bar -->
+    <div class="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
+      <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/92 backdrop-blur-md border border-slate-700/80 px-2.5 py-1.5 rounded-xl shadow-xl">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1 hidden sm:inline">Voltage Filter:</span>
+        <button onclick="setZoneFilter('ALL')" data-zone="ALL" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-sky-600 text-white transition">All</button>
+        <button onclick="setZoneFilter('12V')" data-zone="12V" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition">12V Power</button>
+        <button onclick="setZoneFilter('5V_BUCK')" data-zone="5V_BUCK" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-orange-400 hover:bg-orange-500/20 border border-orange-500/30 transition">5V Buck</button>
+        <button onclick="setZoneFilter('5V_SENSOR')" data-zone="5V_SENSOR" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-amber-300 hover:bg-amber-500/20 border border-amber-400/30 transition">5V Sensors</button>
+        <button onclick="setZoneFilter('3V3')" data-zone="3V3" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-cyan-300 hover:bg-cyan-500/20 border border-cyan-400/30 transition">3.3V Signal</button>
+        <button onclick="setZoneFilter('GND')" data-zone="GND" class="zone-pill px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-600 transition">GND</button>
+      </div>
+    </div>
+
+    <!-- Clickable 3D Component Inspector Popover -->
+    <div id="comp-popover" class="hidden absolute top-16 left-3 w-72 bg-slate-900/95 backdrop-blur-md border border-sky-500/50 rounded-2xl p-3.5 shadow-2xl z-30">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <span id="pop-badge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 mb-1">Component</span>
+          <h3 id="pop-title" class="text-sm font-bold text-white leading-snug">Component Name</h3>
+        </div>
+        <button onclick="closePopover()" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
+      </div>
+      <div class="text-xs text-slate-300 space-y-1.5">
+        <div><span class="text-slate-400 font-semibold">Voltage Rating:</span> <span id="pop-voltage" class="mono text-amber-300"></span></div>
+        <div><span class="text-slate-400 font-semibold">Key Pins:</span> <span id="pop-pins" class="mono text-slate-200"></span></div>
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 text-[11px] text-amber-200 mt-2">
+          <span class="font-bold">Safety Tip:</span> <span id="pop-tip"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT / BOTTOM: STEP-BY-STEP SIDEBAR ==================== -->
+  <aside class="w-full h-[52vh] lg:h-full lg:w-[35%] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col overflow-hidden">
+    
+    <!-- Progress Header -->
+    <div class="p-4 border-b border-slate-800 bg-slate-900/95 shrink-0">
+      <div class="flex items-center justify-between mb-2">
+        <span id="step-counter" class="text-xs font-bold uppercase tracking-wider text-sky-400">Step 0 of 9</span>
+        <span id="step-zone-tag" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Overview</span>
+      </div>
+      <!-- Progress Bar -->
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-3">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 10%"></div>
+      </div>
+      <!-- Step Dots -->
+      <div id="step-dots" class="flex items-center justify-between gap-1"></div>
+    </div>
+
+    <!-- Scrollable Step Content -->
+    <div id="step-content" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+      <!-- Dynamically populated by JS -->
+    </div>
+
+    <!-- Bottom Prev / Next Navigation -->
+    <div class="p-3.5 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between gap-3 shrink-0">
+      <button id="prev-btn" onclick="prevStep()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold text-slate-200 transition">
+        &larr; Previous
+      </button>
+      <button id="next-btn" onclick="nextStep()" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold text-white shadow-lg shadow-sky-900/40 transition">
+        Next Step &rarr;
+      </button>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // 1. PROCEDURAL TEXTURE HELPER (Crisp PCB silkscreen labels without URLs)
+    // =========================================================================
+    function makeBoardTexture(bgColor, title, subtitle, accentColor = '#ffffff') {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Subtle PCB trace lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 4;
+      for (let i = 20; i < 500; i += 36) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 256);
+        ctx.stroke();
+      }
+      // Border
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 496, 240);
+
+      // Text
+      ctx.fillStyle = accentColor;
+      ctx.font = 'bold 46px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, 256, 118);
+
+      if (subtitle) {
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '600 28px monospace';
+        ctx.fillText(subtitle, 256, 170);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function makeBreadboardTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Top Rails (Clean 5V & GND)
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(30, 32, 964, 7);   // Top +
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(30, 82, 964, 7);   // Top -
+      // Bottom Rails (Buck 5V & GND)
+      ctx.fillStyle = '#f97316'; ctx.fillRect(30, 424, 964, 7);  // Bottom +
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(30, 474, 964, 7);  // Bottom -
+
+      // Center trench
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, 244, 1024, 24);
+
+      // Holes grid
+      ctx.fillStyle = '#334155';
+      for (let col = 0; col < 30; col++) {
+        const x = 52 + col * 31.5;
+        // Rail holes
+        ctx.fillRect(x, 48, 8, 8);
+        ctx.fillRect(x, 66, 8, 8);
+        ctx.fillRect(x, 438, 8, 8);
+        ctx.fillRect(x, 456, 8, 8);
+        // Main tie points
+        for (let r = 0; r < 5; r++) {
+          ctx.fillRect(x, 118 + r * 24, 8, 8);
+          ctx.fillRect(x, 286 + r * 24, 8, 8);
+        }
+      }
+
+      // Labels
+      ctx.font = 'bold 24px monospace';
+      ctx.fillStyle = '#dc2626'; ctx.fillText('TOP + (5V SENSORS)', 40, 25);
+      ctx.fillStyle = '#1d4ed8'; ctx.fillText('TOP - (GND)', 780, 25);
+      ctx.fillStyle = '#ea580c'; ctx.fillText('BOTTOM + (5V BUCK HEAVY)', 40, 505);
+      ctx.fillStyle = '#1d4ed8'; ctx.fillText('BOTTOM - (GND)', 780, 505);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // =========================================================================
+    // 2. THREE.JS SCENE SETUP
+    // =========================================================================
+    const canvas = document.getElementById('three-canvas');
+    const wrapper = document.getElementById('viewport-wrapper');
+    const labelsLayer = document.getElementById('labels-layer');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0b1120');
+    scene.fog = new THREE.Fog('#0b1120', 45, 95);
+
+    const camera = new THREE.PerspectiveCamera(42, wrapper.clientWidth / wrapper.clientHeight, 0.1, 200);
+    camera.position.set(16, 22, 24);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 8;
+    controls.maxDistance = 55;
+    controls.target.set(0, 1.5, 0);
+
+    // Studio Lighting
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+    dirLight.position.set(18, 32, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 80;
+    const d = 24;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.35);
+    fillLight.position.set(-20, 15, -18);
+    scene.add(fillLight);
+
+    // Workbench Floor Grid
+    const gridHelper = new THREE.GridHelper(64, 32, 0x1e293b, 0x131c31);
+    gridHelper.position.y = 0;
+    scene.add(gridHelper);
+
+    const floorGeo = new THREE.PlaneGeometry(80, 80);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.95 });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.02;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    // =========================================================================
+    // 3. CLICKABLE COMPONENT REGISTRY & 3D LABELS
+    // =========================================================================
+    const clickableMeshes = [];
+    const labelItems = [];
+    let labelsVisible = true;
+
+    function registerComponent(group, info, labelOffset = new THREE.Vector3(0, 1.8, 0)) {
+      group.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.compInfo = info;
+          clickableMeshes.push(child);
+        }
+      });
+      const el = document.createElement('div');
+      el.className = 'label-3d';
+      el.textContent = info.shortName;
+      labelsLayer.appendChild(el);
+      const anchor = new THREE.Vector3().copy(group.position).add(labelOffset);
+      labelItems.push({ el, anchor });
+    }
+
+    // Exact Pin Coordinates Registry
+    const PINS = {};
+    function addPinMarker(name, x, y, z, color = 0xfacc15) {
+      PINS[name] = new THREE.Vector3(x, y, z);
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 10, 10),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      dot.position.set(x, y, z);
+      scene.add(dot);
+    }
+
+    // =========================================================================
+    // 4. BUILD REALISTIC 3D HARDWARE MODELS
+    // =========================================================================
+
+    // --- A. Translucent White/Clear Plastic Storage Box Chassis ---
+    const boxGroup = new THREE.Group();
+    const plasticMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe2e8f0,
+      transparent: true,
+      opacity: 0.24,
+      roughness: 0.25,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    const floorBoxMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf1f5f9,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.35
+    });
+
+    // Box bottom
+    const boxBottom = new THREE.Mesh(new THREE.BoxGeometry(22, 0.25, 16), floorBoxMat);
+    boxBottom.position.set(0, 0.25, 0);
+    boxBottom.receiveShadow = true;
+    boxGroup.add(boxBottom);
+
+    // 4 translucent walls
+    const wallThick = 0.22;
+    const wallH = 3.0;
+    const wallFront = new THREE.Mesh(new THREE.BoxGeometry(22, wallH, wallThick), plasticMat);
+    wallFront.position.set(0, 0.35 + wallH / 2, -8);
+    const wallBack = new THREE.Mesh(new THREE.BoxGeometry(22, wallH, wallThick), plasticMat);
+    wallBack.position.set(0, 0.35 + wallH / 2, 8);
+    const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(wallThick, wallH, 16), plasticMat);
+    wallLeft.position.set(-11, 0.35 + wallH / 2, 0);
+    const wallRight = new THREE.Mesh(new THREE.BoxGeometry(wallThick, wallH, 16), plasticMat);
+    wallRight.position.set(11, 0.35 + wallH / 2, 0);
+    boxGroup.add(wallFront, wallBack, wallLeft, wallRight);
+
+    // Crisp rim outline
+    const rimEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(22.05, 3.05, 16.05)),
+      new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 })
+    );
+    rimEdges.position.set(0, 1.85, 0);
+    boxGroup.add(rimEdges);
+    scene.add(boxGroup);
+
+    // --- B. 4x Yellow BO Gear Motors + Black Rubber Wheels ---
+    function createBOMotor(x, z, side, idPrefix) {
+      const g = new THREE.Group();
+      g.position.set(x, 1.5, z);
+
+      // Yellow gearbox
+      const gb = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 1.3, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      );
+      gb.castShadow = true;
+      g.add(gb);
+
+      // White shaft
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 2.8, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+      );
+      shaft.rotation.z = Math.PI / 2;
+      shaft.position.x = side * 0.7;
+      g.add(shaft);
+
+      // Wheel (Black rubber tire + yellow rim)
+      const tire = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.5, 0.85, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      tire.rotation.z = Math.PI / 2;
+      tire.position.x = side * 1.45;
+      tire.castShadow = true;
+      g.add(tire);
+
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 0.9, 16),
+        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35 })
+      );
+      rim.rotation.z = Math.PI / 2;
+      rim.position.x = side * 1.45;
+      g.add(rim);
+
+      scene.add(g);
+
+      // Register motor terminal pins just inside the plastic wall
+      const pinX = side < 0 ? -10.5 : 10.5;
+      addPinMarker(`${idPrefix}_P`, pinX, 1.8, z - 0.35, 0xef4444);
+      addPinMarker(`${idPrefix}_N`, pinX, 1.8, z + 0.35, 0x3b82f6);
+
+      registerComponent(g, {
+        shortName: idPrefix.replace('_', ' '),
+        name: `${idPrefix.replace('_', ' ')} BO Gear Motor (100 RPM)`,
+        voltage: '3V–6V DC (Safe via L298N PWM 135/255)',
+        pins: '+ (Red) and - (Black) motor terminals',
+        tip: 'Twist both Left motors in parallel to L298N OUT1/OUT2, and both Right motors to OUT3/OUT4.'
+      }, new THREE.Vector3(side * 1.2, 2.0, 0));
+    }
+
+    createBOMotor(-11.4, -4.4, -1, 'LF_Motor');
+    createBOMotor(-11.4,  4.4, -1, 'LR_Motor');
+    createBOMotor( 11.4, -4.4,  1, 'RF_Motor');
+    createBOMotor( 11.4,  4.4,  1, 'RR_Motor');
+
+    // --- C. Arduino Uno R3 (Bottom-Center inside box) ---
+    const arduinoGroup = new THREE.Group();
+    arduinoGroup.position.set(-0.6, 0.52, 4.4);
+    const unoBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 0.25, 5.2),
+      new THREE.MeshStandardMaterial({ map: makeBoardTexture('#0284c7', 'ARDUINO UNO', 'ATmega328P  5V Logic') })
+    );
+    unoBoard.castShadow = true;
+    arduinoGroup.add(unoBoard);
+
+    // Silver USB port & Barrel Jack
+    const usbPort = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 1.15), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.25 }));
+    usbPort.position.set(-3.1, 0.5, -1.2);
+    const barrelJack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 0.9), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    barrelJack.position.set(-3.0, 0.45, 1.4);
+    const atmega = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.25, 0.75), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    atmega.position.set(1.0, 0.22, 0.8);
+    // Pin headers
+    const hdrTop = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.45, 0.35), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    hdrTop.position.set(0.6, 0.32, -2.35);
+    const hdrBot = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.45, 0.35), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    hdrBot.position.set(0.6, 0.32, 2.35);
+    arduinoGroup.add(usbPort, barrelJack, atmega, hdrTop, hdrBot);
+    scene.add(arduinoGroup);
+
+    // Arduino Digital Pins (Top Header z = 4.4 - 2.35 = 2.05)
+    const dPins = ['D12','D11','D10','D9','D8','D7','D6','D5','D4','D3','D2'];
+    dPins.forEach((p, idx) => {
+      addPinMarker(`UNO_${p}`, -2.1 + idx * 0.42, 0.98, 2.05, 0x38bdf8);
+    });
+    // Arduino Power & Analog Pins (Bottom Header z = 4.4 + 2.35 = 6.75)
+    addPinMarker('UNO_5V',  -1.4, 0.98, 6.75, 0xfacc15);
+    addPinMarker('UNO_GND', -0.9, 0.98, 6.75, 0x1e293b);
+    addPinMarker('UNO_VIN', -0.3, 0.98, 6.75, 0xef4444);
+    addPinMarker('UNO_A0',   0.8, 0.98, 6.75, 0x22c55e);
+
+    registerComponent(arduinoGroup, {
+      shortName: 'Arduino Uno R3',
+      name: 'Arduino Uno R3 Microcontroller',
+      voltage: '7V–12V on VIN (Outputs clean 5V on 5V pin)',
+      pins: 'VIN, GND, 5V, A0, D2–D12',
+      tip: 'Power via VIN from 12V battery. NEVER plug 12V into the 5V pin! Turn battery switch OFF before plugging in USB.'
+    }, new THREE.Vector3(0, 1.5, 0));
+
+    // --- D. 400-Tie-Point White Breadboard (Center inside box) ---
+    const bbGroup = new THREE.Group();
+    bbGroup.position.set(-0.6, 0.55, -1.5);
+    const bbMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(8.4, 0.45, 5.2),
+      new THREE.MeshStandardMaterial({ map: makeBreadboardTexture(), roughness: 0.45 })
+    );
+    bbMesh.castShadow = true;
+    bbGroup.add(bbMesh);
+
+    // 3x 1kΩ Resistors on Breadboard (Left side, for 5V -> 3.3V divider)
+    function makeResistor(x, z, rotY = 0) {
+      const rg = new THREE.Group();
+      rg.position.set(x, 0.35, z);
+      rg.rotation.y = rotY;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0xd6b888 }));
+      body.rotation.z = Math.PI / 2;
+      rg.add(body);
+      // Brown-Black-Red stripes (1kΩ)
+      [-0.22, 0, 0.22].forEach((sx, i) => {
+        const stripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.145, 0.145, 0.08, 10),
+          new THREE.MeshBasicMaterial({ color: [0x78350f, 0x0f172a, 0xdc2626][i] })
+        );
+        stripe.rotation.z = Math.PI / 2;
+        stripe.position.x = sx;
+        rg.add(stripe);
+      });
+      return rg;
+    }
+    bbGroup.add(makeResistor(-2.6, -0.5, 0)); // R1 (1kΩ)
+    bbGroup.add(makeResistor(-1.2, -0.5, 0)); // R2 (1kΩ)
+    bbGroup.add(makeResistor(-1.2,  0.4, Math.PI / 2)); // R3 (1kΩ to GND)
+    scene.add(bbGroup);
+
+    // Breadboard Rail Pins
+    // Top + (Clean Sensor 5V) at z = -3.75
+    addPinMarker('BB_TOP_P_L', -3.6, 0.85, -3.75, 0xfacc15);
+    addPinMarker('BB_TOP_P_M', -0.6, 0.85, -3.75, 0xfacc15);
+    addPinMarker('BB_TOP_P_R',  2.4, 0.85, -3.75, 0xfacc15);
+    // Top - (GND) at z = -3.35
+    addPinMarker('BB_TOP_N_L', -3.6, 0.85, -3.35, 0x1e293b);
+    addPinMarker('BB_TOP_N_M', -0.6, 0.85, -3.35, 0x1e293b);
+    addPinMarker('BB_TOP_N_R',  2.4, 0.85, -3.35, 0x1e293b);
+
+    // Bottom + (Buck 5.0V Heavy Loads) at z = +0.55
+    addPinMarker('BB_BOT_P_L', -3.6, 0.85, 0.55, 0xf97316);
+    addPinMarker('BB_BOT_P_M', -0.6, 0.85, 0.55, 0xf97316);
+    addPinMarker('BB_BOT_P_R',  2.4, 0.85, 0.55, 0xf97316);
+    // Bottom - (GND) at z = +0.92
+    addPinMarker('BB_BOT_N_L', -3.6, 0.85, 0.92, 0x1e293b);
+    addPinMarker('BB_BOT_N_M', -0.6, 0.85, 0.92, 0x1e293b);
+    addPinMarker('BB_BOT_N_R',  2.4, 0.85, 0.92, 0x1e293b);
+
+    // Resistor Divider Nodes on Breadboard
+    addPinMarker('DIV_IN',  -3.7, 0.9, -2.0, 0x38bdf8); // Before R1 (from Uno D12)
+    addPinMarker('DIV_MID', -2.5, 0.9, -2.0, 0x22d3ee); // Between R1 & R2 (3.33V to NodeMCU D6)
+    addPinMarker('DIV_GND', -1.8, 0.9, -0.5, 0x1e293b); // End of R3 to GND
+
+    registerComponent(bbGroup, {
+      shortName: 'Breadboard (Split 5V)',
+      name: '400-Tie-Point Breadboard + 3x 1kΩ Divider',
+      voltage: 'Top + = Arduino 5V | Bottom + = Buck 5.0V',
+      pins: 'Top +/-, Bottom +/-, 3x 1kΩ Resistor Bridge',
+      tip: 'CRITICAL: Keep Top + and Bottom + rails SEPARATE! Only connect the two black (-) GND rails together.'
+    }, new THREE.Vector3(0, 1.3, 0));
+
+    // --- E. Red L298N Motor Driver (Top-Left inside box) ---
+    const l298Group = new THREE.Group();
+    l298Group.position.set(-7.6, 0.55, -2.2);
+    const l298Board = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.25, 4.2),
+      new THREE.MeshStandardMaterial({ map: makeBoardTexture('#dc2626', 'L298N', 'DUAL H-BRIDGE') })
+    );
+    l298Board.castShadow = true;
+    l298Group.add(l298Board);
+
+    // Black Aluminum Heatsink
+    const heatsink = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 1.3), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 }));
+    heatsink.position.set(0, 1.0, -0.8);
+    // Blue Screw Terminals
+    const blueTermMat = new THREE.MeshStandardMaterial({ color: 0x2563eb });
+    const termLeft = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 1.4), blueTermMat);
+    termLeft.position.set(-1.85, 0.45, 0);
+    const termRight = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 1.4), blueTermMat);
+    termRight.position.set(1.85, 0.45, 0);
+    const termPower = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 0.6), blueTermMat);
+    termPower.position.set(-0.8, 0.45, 1.8);
+    // Warning cap on empty 5V screw
+    const warn5V = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.15, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+    warn5V.position.set(-0.15, 0.85, 1.8);
+    l298Group.add(heatsink, termLeft, termRight, termPower, warn5V);
+    scene.add(l298Group);
+
+    // L298N Pins
+    addPinMarker('L298_OUT1', -9.45, 0.95, -2.55, 0xf97316);
+    addPinMarker('L298_OUT2', -9.45, 0.95, -1.85, 0x3b82f6);
+    addPinMarker('L298_OUT3', -5.75, 0.95, -2.55, 0xf97316);
+    addPinMarker('L298_OUT4', -5.75, 0.95, -1.85, 0x3b82f6);
+    addPinMarker('L298_12V',  -8.9,  0.95, -0.4,  0xef4444);
+    addPinMarker('L298_GND',  -8.35, 0.95, -0.4,  0x1e293b);
+    // Control header ENA..ENB
+    ['ENA','IN1','IN2','IN3','IN4','ENB'].forEach((p, idx) => {
+      addPinMarker(`L298_${p}`, -7.2 + idx * 0.34, 0.95, -0.4, 0x38bdf8);
+    });
+
+    registerComponent(l298Group, {
+      shortName: 'L298N Driver',
+      name: 'L298N Dual H-Bridge Motor Driver',
+      voltage: '12V Input (Motor Power)',
+      pins: 'OUT1–OUT4, 12V, GND, ENA, IN1–IN4, ENB',
+      tip: 'Leave the 5V blue screw terminal COMPLETELY EMPTY! Remove ENA & ENB jumper caps, but keep the 5V EN cap ON.'
+    }, new THREE.Vector3(0, 2.2, 0));
+
+    // --- F. Blue LM2596 DC-DC Buck Converter (Bottom-Left inside box) ---
+    const buckGroup = new THREE.Group();
+    buckGroup.position.set(-7.6, 0.55, 3.8);
+    const buckBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.22, 2.2),
+      new THREE.MeshStandardMaterial({ map: makeBoardTexture('#1d4ed8', 'LM2596', '12V -> 5.0V BUCK') })
+    );
+    const inductor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.65, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    inductor.position.set(0.3, 0.45, 0);
+    const trimPot = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.35), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+    trimPot.position.set(-0.9, 0.45, -0.4);
+    const brassScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
+    brassScrew.position.set(-0.9, 0.82, -0.4);
+    buckGroup.add(buckBoard, inductor, trimPot, brassScrew);
+    scene.add(buckGroup);
+
+    addPinMarker('BUCK_IN_P',  -9.4, 0.8, 3.2, 0xef4444);
+    addPinMarker('BUCK_IN_N',  -9.4, 0.8, 4.4, 0x1e293b);
+    addPinMarker('BUCK_OUT_P', -5.8, 0.8, 3.2, 0xf97316);
+    addPinMarker('BUCK_OUT_N', -5.8, 0.8, 4.4, 0x1e293b);
+
+    registerComponent(buckGroup, {
+      shortName: 'LM2596 Buck (5.0V)',
+      name: 'LM2596 DC-DC Step-Down Buck Converter',
+      voltage: 'IN: 12V -> OUT: Preset to 5.0V (3A Max)',
+      pins: 'IN+, IN-, OUT+, OUT-',
+      tip: 'CRITICAL: Adjust the tiny brass screw with a multimeter so OUT+ reads exactly 5.0V BEFORE connecting NodeMCU or Pump!'
+    }, new THREE.Vector3(0, 1.5, 0));
+
+    // --- G. 12V Li-ion Battery Pack (3x 18650) + Red Rocker Switch ---
+    const battGroup = new THREE.Group();
+    battGroup.position.set(6.8, 0.9, 4.4);
+    const holder = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.2, 4.2), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    battGroup.add(holder);
+    [-1.2, 0, 1.2].forEach((cz) => {
+      const cell = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 5.1, 16),
+        new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.3 })
+      );
+      cell.rotation.z = Math.PI / 2;
+      cell.position.set(0, 0.2, cz);
+      battGroup.add(cell);
+    });
+    scene.add(battGroup);
+
+    addPinMarker('BATT_P', 4.1, 1.3, 3.6, 0xef4444);
+    addPinMarker('BATT_N', 4.1, 1.3, 5.2, 0x1e293b);
+
+    registerComponent(battGroup, {
+      shortName: '12V Li-ion Pack',
+      name: '3x 18650 Li-ion Battery Pack (11.1V–12.6V)',
+      voltage: '11.1V Nominal (12.6V Full)',
+      pins: 'Red (+) -> Rocker Switch | Black (-) -> Common GND',
+      tip: 'Always route the Red (+) wire through the Rocker Toggle Switch first so you have an instant emergency shut-off.'
+    }, new THREE.Vector3(0, 1.6, 0));
+
+    // Red Rocker Toggle Switch
+    const swGroup = new THREE.Group();
+    swGroup.position.set(9.2, 1.1, 1.2);
+    const swBase = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 1.7), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    const swRed = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 1.3), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    swRed.position.y = 0.6;
+    swRed.rotation.x = 0.25;
+    swGroup.add(swBase, swRed);
+    scene.add(swGroup);
+
+    addPinMarker('SW_IN',  8.6, 1.0, 1.7, 0xef4444);
+    addPinMarker('SW_OUT', 8.6, 1.0, 0.7, 0xef4444);
+
+    registerComponent(swGroup, {
+      shortName: 'Main Switch',
+      name: 'Main 12V Rocker Power Switch',
+      voltage: '12V DC Power Cutoff',
+      pins: 'Leg 1 (Battery +) -> Leg 2 (12V Distribution)',
+      tip: 'Keep this switch OFF while wiring or plugging USB cables into Arduino or NodeMCU.'
+    }, new THREE.Vector3(0, 1.5, 0));
+
+    // --- H. Blue 2-Channel 5V Relay Module (Mid-Right inside box) ---
+    const relayGroup = new THREE.Group();
+    relayGroup.position.set(6.2, 0.55, -2.4);
+    const relayBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(4.6, 0.25, 3.8),
+      new THREE.MeshStandardMaterial({ map: makeBoardTexture('#1e3a8a', '2-CH RELAY', '5V OPTOCOUPLER') })
+    );
+    const rCubeMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 });
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.3), rCubeMat); r1.position.set(0.2, 0.72, -0.85);
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.3), rCubeMat); r2.position.set(0.2, 0.72,  0.85);
+    const gTermMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+    const gt1 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, 1.5), gTermMat); gt1.position.set(1.9, 0.45, -0.85);
+    const gt2 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, 1.5), gTermMat); gt2.position.set(1.9, 0.45,  0.85);
+    relayGroup.add(relayBoard, r1, r2, gt1, gt2);
+    scene.add(relayGroup);
+
+    // Relay Control Pins (Left side x = 4.1)
+    addPinMarker('RLY_VCC', 4.1, 0.9, -3.4, 0xf97316);
+    addPinMarker('RLY_GND', 4.1, 0.9, -2.7, 0x1e293b);
+    addPinMarker('RLY_IN1', 4.1, 0.9, -2.0, 0x38bdf8);
+    addPinMarker('RLY_IN2', 4.1, 0.9, -1.3, 0x38bdf8);
+    // Relay Screw Terminals (Right side x = 8.1)
+    addPinMarker('RLY_COM1', 8.1, 0.95, -3.25, 0xef4444);
+    addPinMarker('RLY_NO1',  8.1, 0.95, -2.75, 0xef4444);
+    addPinMarker('RLY_COM2', 8.1, 0.95, -1.55, 0xf97316);
+    addPinMarker('RLY_NO2',  8.1, 0.95, -1.05, 0xf97316);
+
+    registerComponent(relayGroup, {
+      shortName: '2-Ch Relay Module',
+      name: '2-Channel 5V Optocoupler Relay',
+      voltage: 'Coil: 5V Buck | Ch1: 12V Brush | Ch2: 5V Pump',
+      pins: 'VCC, GND, IN1 (D4), IN2 (D11), COM1/NO1, COM2/NO2',
+      tip: 'Channel 1 switches 12V for the Brush; Channel 2 switches 5.0V Buck for the Water Pump so the pump never gets 12V.'
+    }, new THREE.Vector3(0, 1.8, 0));
+
+    // --- I. NodeMCU (ESP8266) Wi-Fi Board (Front-Center inside box) ---
+    const wifiGroup = new THREE.Group();
+    wifiGroup.position.set(-0.6, 0.55, -6.2);
+    const wifiBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 0.22, 2.5),
+      new THREE.MeshStandardMaterial({ map: makeBoardTexture('#0f172a', 'NodeMCU', 'ESP8266 Wi-Fi', '#38bdf8') })
+    );
+    const wifiShield = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 1.5), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.75, roughness: 0.25 }));
+    wifiShield.position.set(0.8, 0.28, 0);
+    wifiGroup.add(wifiBoard, wifiShield);
+    scene.add(wifiGroup);
+
+    addPinMarker('WIFI_VIN', -2.2, 0.9, -5.2, 0xf97316);
+    addPinMarker('WIFI_GND', -1.5, 0.9, -5.2, 0x1e293b);
+    addPinMarker('WIFI_D6',   0.6, 0.9, -5.2, 0x22d3ee);
+
+    registerComponent(wifiGroup, {
+      shortName: 'NodeMCU Wi-Fi',
+      name: 'NodeMCU (ESP8266) Wi-Fi Module',
+      voltage: 'Power: 5.0V on VIN | Logic: 3.3V MAX on D6',
+      pins: 'VIN (Buck 5V), GND, D6 (3.3V from Resistor Bridge)',
+      tip: 'NEVER connect Arduino Pin 12 directly to D6! Always pass through the 3x 1kΩ resistor divider to drop 5V to 3.33V.'
+    }, new THREE.Vector3(0, 1.4, 0));
+
+    // --- J. Front 12V Cleaning Brush Motor + Microfiber Roller ---
+    const brushGroup = new THREE.Group();
+    brushGroup.position.set(0, 1.4, -9.6);
+    const roller = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 14.5, 20),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.92 })
+    );
+    roller.rotation.z = Math.PI / 2;
+    roller.position.x = -0.8;
+    const brushMotor = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.75, 2.4, 16),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3 })
+    );
+    brushMotor.rotation.z = Math.PI / 2;
+    brushMotor.position.x = 7.7;
+    // 1N4007 Flyback Diode on Brush Motor
+    const diode1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    diode1.position.set(8.6, 0.7, 0.4);
+    const d1Stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.12, 10), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    d1Stripe.position.set(8.6, 0.9, 0.4);
+    brushGroup.add(roller, brushMotor, diode1, d1Stripe);
+    scene.add(brushGroup);
+
+    addPinMarker('BRUSH_P', 8.6, 1.9, -9.1, 0xef4444);
+    addPinMarker('BRUSH_N', 8.6, 1.4, -9.1, 0x1e293b);
+
+    registerComponent(brushGroup, {
+      shortName: '12V Brush + Roller',
+      name: '12V 300 RPM Brush Motor + Microfiber Roller',
+      voltage: '12V DC (Switched by Relay Channel 1)',
+      pins: '+ (from Relay NO1), - (to Common GND), 1N4007 Diode',
+      tip: 'Twist a 1N4007 flyback diode across the motor terminals with the silver stripe touching the Red (+) wire.'
+    }, new THREE.Vector3(0, 1.5, 0));
+
+    // --- K. 5V Mini Submersible Water Pump + Silicone Tube ---
+    const pumpGroup = new THREE.Group();
+    pumpGroup.position.set(16.0, 1.3, -2.4);
+    const waterCup = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.9, 1.6, 2.6, 20, 1, true),
+      new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+    );
+    const pumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    pumpBody.position.y = -0.3;
+    // 1N4007 Diode on Pump
+    const diode2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    diode2.position.set(-1.1, 0.5, 0);
+    pumpGroup.add(waterCup, pumpBody, diode2);
+    scene.add(pumpGroup);
+
+    // Translucent Silicone Water Tube from Pump to Front Roller
+    const tubeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(16.0, 2.2, -2.4),
+      new THREE.Vector3(15.2, 4.2, -5.5),
+      new THREE.Vector3(10.5, 3.6, -9.4),
+      new THREE.Vector3(2.0,  2.5, -9.6)
+    ]);
+    const tubeMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(tubeCurve, 32, 0.16, 10, false),
+      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, roughness: 0.1 })
+    );
+    scene.add(tubeMesh);
+
+    addPinMarker('PUMP_P', 14.8, 1.9, -2.7, 0xf97316);
+    addPinMarker('PUMP_N', 14.8, 1.9, -2.1, 0x1e293b);
+
+    registerComponent(pumpGroup, {
+      shortName: '5V Water Pump',
+      name: '5V Mini Submersible Water Pump + Tube',
+      voltage: '5.0V DC ONLY (from LM2596 Buck via Relay Ch2)',
+      pins: '+ (from Relay NO2), - (to Common GND), 1N4007 Diode',
+      tip: 'Keep the water cup stationary beside the panel so the robot stays light, and NEVER feed 12V to this 5V pump.'
+    }, new THREE.Vector3(0, 1.8, 0));
+
+    // --- L. 3 Sensors (LDR Dust, Front IR Edge, Rear IR Edge) ---
+    function createSensor(x, z, shortName, title, pinPrefix, sigPinDesc) {
+      const sg = new THREE.Group();
+      sg.position.set(x, 0.6, z);
+      const pcb = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.22, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x1d4ed8 })
+      );
+      sg.add(pcb);
+      if (pinPrefix === 'LDR') {
+        const ldr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0xfb923c }));
+        ldr.position.set(-0.55, 0.2, 0);
+        sg.add(ldr);
+      } else {
+        const led1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        led1.position.set(-0.6, 0.15, -0.25);
+        const led2 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        led2.position.set(-0.6, 0.15, 0.25);
+        sg.add(led1, led2);
+      }
+      scene.add(sg);
+
+      addPinMarker(`${pinPrefix}_VCC`, x + 0.8, 0.85, z - 0.3, 0xfacc15);
+      addPinMarker(`${pinPrefix}_GND`, x + 0.8, 0.85, z,       0x1e293b);
+      addPinMarker(`${pinPrefix}_OUT`, x + 0.8, 0.85, z + 0.3, 0x22c55e);
+
+      registerComponent(sg, {
+        shortName,
+        name: title,
+        voltage: '5.0V Clean Sensor Rail (Arduino 5V)',
+        pins: `VCC (Top +), GND (Top -), ${sigPinDesc}`,
+        tip: 'Always power sensors from the clean Top + rail (Arduino 5V) so motor/pump noise never causes false readings.'
+      }, new THREE.Vector3(0, 1.2, 0));
+    }
+
+    createSensor(-7.8, -6.5, 'LDR Dust Sensor', 'LDR Optical Dust Sensor Module', 'LDR', 'AO -> Arduino A0');
+    createSensor( 4.2, -7.2, 'Front IR Edge',   'Front IR Edge Drop-Off Sensor',  'FIR', 'OUT -> Arduino D2');
+    createSensor( 2.2,  7.1, 'Rear IR Edge',    'Rear IR Edge Drop-Off Sensor',   'RIR', 'OUT -> Arduino D3');
+
+    // =========================================================================
+    // 5. COMPLETE WIRE DEFINITIONS (MATCHES 4-ZONE SAFETY MAP 100%)
+    // =========================================================================
+    const WIRES_DATA = [
+      // STEP 1: Breadboard Power Rails
+      { id: 'w1_1', step: 1, zone: 'GND', color: '#334155', from: 'BB_TOP_N_L', to: 'BB_BOT_N_L', fromLbl: 'Top - Rail', toLbl: 'Bottom - Rail', title: 'Common Ground Link', desc: 'Links the Top and Bottom negative (-) rails together so every board shares one common ground.', lift: 0.7 },
+      { id: 'w1_2', step: 1, zone: 'GND', color: '#334155', from: 'UNO_GND', to: 'BB_TOP_N_M', fromLbl: 'Arduino GND', toLbl: 'Top - Rail', title: 'Arduino Ground', desc: 'Connects Arduino GND to the breadboard negative (-) rail.', lift: 1.4 },
+      { id: 'w1_3', step: 1, zone: '5V_SENSOR', color: '#facc15', from: 'UNO_5V', to: 'BB_TOP_P_M', fromLbl: 'Arduino 5V', toLbl: 'Top + Rail', title: 'Clean Sensor 5V Rail', desc: 'Feeds clean 5V from Arduino to the TOP (+) rail ONLY for the 3 sensors.', lift: 1.8 },
+      { id: 'w1_4', step: 1, zone: '5V_BUCK', color: '#f97316', from: 'BUCK_OUT_P', to: 'BB_BOT_P_L', fromLbl: 'Buck OUT+ (5.0V)', toLbl: 'Bottom + Rail', title: 'Heavy-Load 5.0V Rail', desc: 'Feeds high-current 5.0V from the LM2596 Buck to the BOTTOM (+) rail for Relay, Pump & Wi-Fi.', lift: 1.0 },
+      { id: 'w1_5', step: 1, zone: 'GND', color: '#334155', from: 'BUCK_OUT_N', to: 'BB_BOT_N_L', fromLbl: 'Buck OUT- / IN-', toLbl: 'Bottom - Rail', title: 'Buck Converter Ground', desc: 'Grounds the LM2596 Buck Converter to the Bottom (-) rail.', lift: 0.8 },
+
+      // STEP 2: 12V Battery, Toggle Switch & Buck Calibration
+      { id: 'w2_1', step: 2, zone: 'GND', color: '#334155', from: 'BATT_N', to: 'L298_GND', fromLbl: 'Battery Black (-)', toLbl: 'L298N GND Screw', title: 'Main Battery Ground', desc: 'Connects 12V battery negative to L298N GND screw.', lift: 2.2 },
+      { id: 'w2_2', step: 2, zone: 'GND', color: '#334155', from: 'L298_GND', to: 'BB_BOT_N_L', fromLbl: 'L298N GND Screw', toLbl: 'Bottom - Rail', title: 'L298N to Common GND', desc: 'Links L298N GND to the breadboard Common Ground rail.', lift: 1.0 },
+      { id: 'w2_3', step: 2, zone: '12V', color: '#ef4444', from: 'BATT_P', to: 'SW_IN', fromLbl: 'Battery Red (+)', toLbl: 'Rocker Switch Leg 1', title: 'Battery to Main Switch', desc: 'Sends raw 12V into the Rocker Switch so you can shut everything off safely.', lift: 1.2 },
+      { id: 'w2_4', step: 2, zone: '12V', color: '#ef4444', from: 'SW_OUT', to: 'L298_12V', fromLbl: 'Switch Leg 2 (12V)', toLbl: 'L298N 12V Screw', title: '12V to L298N Driver', desc: 'Powers the L298N motor driver with 12V.', lift: 2.6 },
+      { id: 'w2_5', step: 2, zone: '12V', color: '#ef4444', from: 'SW_OUT', to: 'BUCK_IN_P', fromLbl: 'Switch Leg 2 (12V)', toLbl: 'Buck IN+', title: '12V to LM2596 Buck', desc: 'Feeds 12V into the Buck Converter input (which steps it down to 5.0V).', lift: 2.4 },
+      { id: 'w2_6', step: 2, zone: '12V', color: '#ef4444', from: 'SW_OUT', to: 'UNO_VIN', fromLbl: 'Switch Leg 2 (12V)', toLbl: 'Arduino VIN Pin', title: '12V to Arduino VIN', desc: 'Powers the Arduino safely through its VIN regulator (NEVER connect to 5V!).', lift: 2.0 },
+      { id: 'w2_7', step: 2, zone: '12V', color: '#ef4444', from: 'SW_OUT', to: 'RLY_COM1', fromLbl: 'Switch Leg 2 (12V)', toLbl: 'Relay Ch1 COM', title: '12V to Relay Ch1 (Brush)', desc: 'Supplies 12V to Relay Channel 1 common screw for the 12V Cleaning Brush Motor.', lift: 1.6 },
+
+      // STEP 3: 4 Wheel BO Motors to L298N
+      { id: 'w3_1', step: 3, zone: '12V', color: '#fb923c', from: 'LF_Motor_P', to: 'L298_OUT1', fromLbl: 'Left Front (+)', toLbl: 'L298N OUT1', title: 'Left Front Motor (+)', desc: 'Twisted in parallel with Left Rear (+) into L298N OUT1.', lift: 1.0 },
+      { id: 'w3_2', step: 3, zone: '12V', color: '#3b82f6', from: 'LF_Motor_N', to: 'L298_OUT2', fromLbl: 'Left Front (-)', toLbl: 'L298N OUT2', title: 'Left Front Motor (-)', desc: 'Twisted in parallel with Left Rear (-) into L298N OUT2.', lift: 1.2 },
+      { id: 'w3_3', step: 3, zone: '12V', color: '#fb923c', from: 'LR_Motor_P', to: 'L298_OUT1', fromLbl: 'Left Rear (+)', toLbl: 'L298N OUT1', title: 'Left Rear Motor (+)', desc: 'Connects in parallel to L298N OUT1.', lift: 1.5 },
+      { id: 'w3_4', step: 3, zone: '12V', color: '#3b82f6', from: 'LR_Motor_N', to: 'L298_OUT2', fromLbl: 'Left Rear (-)', toLbl: 'L298N OUT2', title: 'Left Rear Motor (-)', desc: 'Connects in parallel to L298N OUT2.', lift: 1.7 },
+      { id: 'w3_5', step: 3, zone: '12V', color: '#fb923c', from: 'RF_Motor_P', to: 'L298_OUT3', fromLbl: 'Right Front (+)', toLbl: 'L298N OUT3', title: 'Right Front Motor (+)', desc: 'Twisted in parallel with Right Rear (+) into L298N OUT3.', lift: 2.8 },
+      { id: 'w3_6', step: 3, zone: '12V', color: '#3b82f6', from: 'RF_Motor_N', to: 'L298_OUT4', fromLbl: 'Right Front (-)', toLbl: 'L298N OUT4', title: 'Right Front Motor (-)', desc: 'Twisted in parallel with Right Rear (-) into L298N OUT4.', lift: 3.0 },
+      { id: 'w3_7', step: 3, zone: '12V', color: '#fb923c', from: 'RR_Motor_P', to: 'L298_OUT3', fromLbl: 'Right Rear (+)', toLbl: 'L298N OUT3', title: 'Right Rear Motor (+)', desc: 'Connects in parallel to L298N OUT3.', lift: 3.1 },
+      { id: 'w3_8', step: 3, zone: '12V', color: '#3b82f6', from: 'RR_Motor_N', to: 'L298_OUT4', fromLbl: 'Right Rear (-)', toLbl: 'L298N OUT4', title: 'Right Rear Motor (-)', desc: 'Connects in parallel to L298N OUT4.', lift: 3.3 },
+
+      // STEP 4: L298N Control Pins to Arduino (D5-D10)
+      { id: 'w4_1', step: 4, zone: '5V_SENSOR', color: '#facc15', from: 'L298_ENA', to: 'UNO_D5', fromLbl: 'L298N ENA', toLbl: 'Arduino D5 (PWM)', title: 'Left Wheels Speed (ENA)', desc: 'Remove ENA jumper cap first! Controls Left wheel speed safely via PWM.', lift: 1.8 },
+      { id: 'w4_2', step: 4, zone: '5V_SENSOR', color: '#fb923c', from: 'L298_IN1', to: 'UNO_D6', fromLbl: 'L298N IN1', toLbl: 'Arduino D6', title: 'Left Direction A (IN1)', desc: 'Controls forward/reverse direction of Left wheels.', lift: 1.9 },
+      { id: 'w4_3', step: 4, zone: '5V_SENSOR', color: '#a855f7', from: 'L298_IN2', to: 'UNO_D7', fromLbl: 'L298N IN2', toLbl: 'Arduino D7', title: 'Left Direction B (IN2)', desc: 'Controls forward/reverse direction of Left wheels.', lift: 2.0 },
+      { id: 'w4_4', step: 4, zone: '5V_SENSOR', color: '#38bdf8', from: 'L298_IN3', to: 'UNO_D8', fromLbl: 'L298N IN3', toLbl: 'Arduino D8', title: 'Right Direction A (IN3)', desc: 'Controls forward/reverse direction of Right wheels.', lift: 2.1 },
+      { id: 'w4_5', step: 4, zone: '5V_SENSOR', color: '#22c55e', from: 'L298_IN4', to: 'UNO_D9', fromLbl: 'L298N IN4', toLbl: 'Arduino D9', title: 'Right Direction B (IN4)', desc: 'Controls forward/reverse direction of Right wheels.', lift: 2.2 },
+      { id: 'w4_6', step: 4, zone: '5V_SENSOR', color: '#ec4899', from: 'L298_ENB', to: 'UNO_D10', fromLbl: 'L298N ENB', toLbl: 'Arduino D10 (PWM)', title: 'Right Wheels Speed (ENB)', desc: 'Remove ENB jumper cap first! Controls Right wheel speed safely via PWM.', lift: 2.3 },
+
+      // STEP 5: 2-Channel Relay Control Wiring
+      { id: 'w5_1', step: 5, zone: '5V_BUCK', color: '#f97316', from: 'RLY_VCC', to: 'BB_BOT_P_R', fromLbl: 'Relay VCC', toLbl: 'Bottom + Rail (Buck 5V)', title: 'Relay Coil Power', desc: 'Powers the 2-channel relay coils from the Buck 5.0V rail so switching never resets Arduino.', lift: 1.3 },
+      { id: 'w5_2', step: 5, zone: 'GND', color: '#334155', from: 'RLY_GND', to: 'BB_BOT_N_R', fromLbl: 'Relay GND', toLbl: 'Bottom - Rail', title: 'Relay Ground', desc: 'Connects Relay GND to Common Ground.', lift: 1.1 },
+      { id: 'w5_3', step: 5, zone: '5V_SENSOR', color: '#f43f5e', from: 'RLY_IN1', to: 'UNO_D4', fromLbl: 'Relay IN1 (Brush)', toLbl: 'Arduino D4', title: 'Brush Relay Signal', desc: 'Arduino Pin D4 switches the 12V Cleaning Brush ON/OFF.', lift: 1.9 },
+      { id: 'w5_4', step: 5, zone: '5V_SENSOR', color: '#6366f1', from: 'RLY_IN2', to: 'UNO_D11', fromLbl: 'Relay IN2 (Pump)', toLbl: 'Arduino D11', title: 'Water Pump Relay Signal', desc: 'Arduino Pin D11 switches the 5V Water Pump ON/OFF.', lift: 2.2 },
+
+      // STEP 6: Brush Motor (12V), Water Pump (5V) & Flyback Diodes
+      { id: 'w6_1', step: 6, zone: '12V', color: '#ef4444', from: 'RLY_NO1', to: 'BRUSH_P', fromLbl: 'Relay Ch1 NO', toLbl: 'Brush Motor (+)', title: 'Switched 12V to Brush', desc: 'Sends 12V to the Cleaning Brush Motor when Relay 1 activates (with 1N4007 diode across motor).', lift: 2.0 },
+      { id: 'w6_2', step: 6, zone: 'GND', color: '#334155', from: 'BRUSH_N', to: 'BB_BOT_N_R', fromLbl: 'Brush Motor (-)', toLbl: 'Bottom - Rail', title: 'Brush Motor Ground', desc: 'Returns Brush Motor negative to Common Ground.', lift: 2.2 },
+      { id: 'w6_3', step: 6, zone: '5V_BUCK', color: '#f97316', from: 'BB_BOT_P_R', to: 'RLY_COM2', fromLbl: 'Bottom + Rail (Buck 5V)', toLbl: 'Relay Ch2 COM', title: 'Safe 5.0V to Relay Ch2', desc: 'Feeds ONLY 5.0V from the Buck Converter into Relay Channel 2 so the pump never burns out.', lift: 1.4 },
+      { id: 'w6_4', step: 6, zone: '5V_BUCK', color: '#f97316', from: 'RLY_NO2', to: 'PUMP_P', fromLbl: 'Relay Ch2 NO', toLbl: 'Water Pump (+)', title: 'Switched 5.0V to Pump', desc: 'Sends 5.0V to the Mini Water Pump when Relay 2 activates (with 1N4007 diode across pump).', lift: 2.3 },
+      { id: 'w6_5', step: 6, zone: 'GND', color: '#334155', from: 'PUMP_N', to: 'BB_BOT_N_R', fromLbl: 'Water Pump (-)', toLbl: 'Bottom - Rail', title: 'Water Pump Ground', desc: 'Returns Water Pump negative to Common Ground.', lift: 2.1 },
+
+      // STEP 7: 3 Sensors (LDR Dust + Front & Rear IR Edge)
+      { id: 'w7_1', step: 7, zone: '5V_SENSOR', color: '#facc15', from: 'LDR_VCC', to: 'BB_TOP_P_L', fromLbl: 'LDR VCC', toLbl: 'Top + Rail (Arduino 5V)', title: 'LDR Clean 5V Power', desc: 'Powers the LDR Dust Sensor from the clean Top (+) rail.', lift: 1.2 },
+      { id: 'w7_2', step: 7, zone: 'GND', color: '#334155', from: 'LDR_GND', to: 'BB_TOP_N_L', fromLbl: 'LDR GND', toLbl: 'Top - Rail', title: 'LDR Ground', desc: 'Grounds the LDR Dust Sensor.', lift: 1.0 },
+      { id: 'w7_3', step: 7, zone: '5V_SENSOR', color: '#22c55e', from: 'LDR_OUT', to: 'UNO_A0', fromLbl: 'LDR AO (Analog)', toLbl: 'Arduino A0', title: 'Dust Reading Signal', desc: 'Sends analog dust/light level directly to Arduino Pin A0.', lift: 2.9 },
+      { id: 'w7_4', step: 7, zone: '5V_SENSOR', color: '#facc15', from: 'FIR_VCC', to: 'BB_TOP_P_R', fromLbl: 'Front IR VCC', toLbl: 'Top + Rail', title: 'Front IR Clean 5V', desc: 'Powers Front Edge IR Sensor from Top (+) rail.', lift: 1.2 },
+      { id: 'w7_5', step: 7, zone: 'GND', color: '#334155', from: 'FIR_GND', to: 'BB_TOP_N_R', fromLbl: 'Front IR GND', toLbl: 'Top - Rail', title: 'Front IR Ground', desc: 'Grounds Front Edge IR Sensor.', lift: 1.0 },
+      { id: 'w7_6', step: 7, zone: '5V_SENSOR', color: '#a855f7', from: 'FIR_OUT', to: 'UNO_D2', fromLbl: 'Front IR OUT', toLbl: 'Arduino D2', title: 'Top Edge Signal', desc: 'Tells Arduino D2 when the robot reaches the top edge of the solar panel.', lift: 2.4 },
+      { id: 'w7_7', step: 7, zone: '5V_SENSOR', color: '#facc15', from: 'RIR_VCC', to: 'BB_TOP_P_R', fromLbl: 'Rear IR VCC', toLbl: 'Top + Rail', title: 'Rear IR Clean 5V', desc: 'Powers Rear Edge IR Sensor from Top (+) rail.', lift: 2.3 },
+      { id: 'w7_8', step: 7, zone: 'GND', color: '#334155', from: 'RIR_GND', to: 'BB_TOP_N_R', fromLbl: 'Rear IR GND', toLbl: 'Top - Rail', title: 'Rear IR Ground', desc: 'Grounds Rear Edge IR Sensor.', lift: 2.1 },
+      { id: 'w7_9', step: 7, zone: '5V_SENSOR', color: '#14b8a6', from: 'RIR_OUT', to: 'UNO_D3', fromLbl: 'Rear IR OUT', toLbl: 'Arduino D3', title: 'Bottom Edge Signal', desc: 'Tells Arduino D3 when the robot reaches the bottom edge of the panel.', lift: 1.6 },
+
+      // STEP 8: NodeMCU Wi-Fi + Safe 5V-to-3.3V Resistor Bridge
+      { id: 'w8_1', step: 8, zone: '5V_BUCK', color: '#f97316', from: 'WIFI_VIN', to: 'BB_BOT_P_L', fromLbl: 'NodeMCU VIN', toLbl: 'Bottom + Rail (Buck 5V)', title: 'NodeMCU 5.0V Power', desc: 'Powers NodeMCU safely through its VIN pin (NEVER plug 5V into 3V3!).', lift: 1.6 },
+      { id: 'w8_2', step: 8, zone: 'GND', color: '#334155', from: 'WIFI_GND', to: 'BB_BOT_N_L', fromLbl: 'NodeMCU GND', toLbl: 'Bottom - Rail', title: 'NodeMCU Ground', desc: 'Connects NodeMCU to Common Ground so serial data is readable.', lift: 1.4 },
+      { id: 'w8_3', step: 8, zone: '5V_SENSOR', color: '#38bdf8', from: 'UNO_D12', to: 'DIV_IN', fromLbl: 'Arduino D12 (5V TX)', toLbl: '1kΩ Resistor #1 Input', title: 'Arduino TX into Divider', desc: 'Sends 5V Serial Monitor messages from Arduino Pin 12 into the first 1kΩ resistor.', lift: 2.1 },
+      { id: 'w8_4', step: 8, zone: 'GND', color: '#334155', from: 'DIV_GND', to: 'BB_BOT_N_L', fromLbl: '1kΩ Resistor #3 End', toLbl: 'Bottom - Rail (GND)', title: 'Divider Ground Return', desc: 'Completes the 1kΩ + 2kΩ voltage divider to ground.', lift: 0.7 },
+      { id: 'w8_5', step: 8, zone: '3V3', color: '#22d3ee', from: 'DIV_MID', to: 'WIFI_D6', fromLbl: 'Divider Middle (3.33V)', toLbl: 'NodeMCU D6 (RX)', title: 'Safe 3.33V Wi-Fi Signal', desc: 'Carries the safe 3.33V stepped-down serial signal into NodeMCU D6 without damaging the Wi-Fi chip!', lift: 1.3 }
+    ];
+
+    // Build 3D Wire Meshes & Animated Signal Pulses
+    const wireObjects = [];
+    WIRES_DATA.forEach((w) => {
+      const p1 = PINS[w.from];
+      const p2 = PINS[w.to];
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      mid.y = Math.max(p1.y, p2.y) + (w.lift || 1.4);
+
+      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const geo = new THREE.TubeGeometry(curve, 24, 0.085, 8, false);
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(w.color),
+        emissive: new THREE.Color(w.color),
+        emissiveIntensity: 0.15,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 1.0
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      scene.add(mesh);
+
+      // Glowing animated current pulse sphere
+      const pulse = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      pulse.visible = false;
+      scene.add(pulse);
+
+      wireObjects.push({ data: w, mesh, mat, curve, pulse, t: Math.random() });
+    });
+
+    // =========================================================================
+    // 6. STEP DEFINITIONS & CONTENT
+    // =========================================================================
+    const STEPS = [
+      {
+        title: 'Chassis Placement & 4 Voltage Zones',
+        tag: 'Overview',
+        camera: { pos: [16, 22, 24], target: [0, 1.5, 0] },
+        summary: 'All your components are placed inside and around your translucent plastic storage box. Before connecting a single wire, understand the 4 isolated voltage zones so no component ever gets overvoltage:',
+        warning: null,
+        extraHtml: `
+          <div class="grid grid-cols-1 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30">
+              <div class="font-bold text-red-400">Zone 1: 12V Power (Red)</div>
+              <div class="text-slate-300 mt-0.5">Battery → Switch → L298N 12V, Buck IN+, Arduino VIN, Relay Ch1 (12V Brush).</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-orange-500/10 border border-orange-500/30">
+              <div class="font-bold text-orange-400">Zone 2: 5.0V Buck Heavy Loads (Orange)</div>
+              <div class="text-slate-300 mt-0.5">LM2596 Buck OUT+ → Bottom (+) Rail → Relay Coils, 5V Water Pump &amp; NodeMCU VIN.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
+              <div class="font-bold text-amber-300">Zone 3: 5.0V Clean Sensors (Yellow)</div>
+              <div class="text-slate-300 mt-0.5">Arduino 5V → Top (+) Rail → LDR Dust Sensor &amp; 2× IR Edge Sensors ONLY.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30">
+              <div class="font-bold text-cyan-300">Zone 4: 3.3V Safe Wi-Fi Signal (Cyan)</div>
+              <div class="text-slate-300 mt-0.5">Arduino D12 (5V) → 3× 1kΩ Resistor Bridge → 3.33V into NodeMCU D6.</div>
+            </div>
+          </div>`
+      },
+      {
+        title: 'Breadboard Power Rails (Split 5V & GND)',
+        tag: 'Power Rails',
+        camera: { pos: [-2, 16, 11], target: [-1.5, 1, 0] },
+        summary: 'Set up your breadboard rails first. Every black (-) ground wire in the robot connects together, while the two red (+) rails stay completely separate.',
+        warning: 'BEGINNER WARNING: Keep the Top (+) rail and Bottom (+) rail SEPARATE! Never connect Arduino 5V and Buck 5V together.'
+      },
+      {
+        title: '12V Battery, Toggle Switch & Buck Calibration',
+        tag: '12V Power',
+        camera: { pos: [4, 17, 17], target: [0, 1, 2.5] },
+        summary: 'Wire the 12V Li-ion pack through the Red Rocker Switch to split 12V power to the L298N, Buck Converter, Arduino VIN, and Relay Channel 1.',
+        warning: 'SAFETY CALLOUT: Leave the L298N 5V screw terminal EMPTY! Adjust the LM2596 brass screw to exactly 5.0V with a multimeter BEFORE connecting NodeMCU or Pump.'
+      },
+      {
+        title: '4 Wheel BO Motors to L298N',
+        tag: 'Drive Motors',
+        camera: { pos: [-12, 18, 12], target: [-4, 1.5, -1] },
+        summary: 'Twist both Left BO motors in parallel into L298N OUT1 & OUT2, and both Right BO motors in parallel into OUT3 & OUT4. PWM code caps them at ~5V average so they stay safe on 12V.',
+        warning: null
+      },
+      {
+        title: 'L298N Control Pins to Arduino (D5–D10)',
+        tag: 'Motor Logic',
+        camera: { pos: [-6, 14, 11], target: [-4, 1, 1] },
+        summary: 'Pull off the two tiny black jumper caps covering ENA and ENB on the L298N (leave the 5V EN cap ON), then connect the 6 control wires to Arduino Pins D5 through D10.',
+        warning: null
+      },
+      {
+        title: '2-Channel Relay Control Wiring',
+        tag: 'Relay Logic',
+        camera: { pos: [8, 14, 10], target: [3, 1, 0] },
+        summary: 'Power the relay module from the Bottom (+) Buck 5.0V rail so relay clicks never reset the Arduino, and connect IN1 (Brush) to D4 and IN2 (Pump) to D11.',
+        warning: null
+      },
+      {
+        title: 'Brush Motor (12V), Water Pump (5V) & Diodes',
+        tag: 'Actuators',
+        camera: { pos: [17, 15, 4], target: [9, 1.5, -5] },
+        summary: 'Channel 1 switches 12V to the front Cleaning Brush Motor. Channel 2 switches safe 5.0V from the Buck Converter to the Mini Water Pump. Add 1N4007 flyback diodes across both motors (silver stripe toward +).',
+        warning: 'PUMP PROTECTION: Double-check Relay Ch2 COM is wired to Bottom (+) Buck 5.0V — NEVER 12V!'
+      },
+      {
+        title: '3 Sensors (LDR Dust + Front & Rear IR)',
+        tag: '5V Sensors',
+        camera: { pos: [2, 19, 14], target: [0, 1, -1] },
+        summary: 'Power all 3 sensors from the clean Top (+) Arduino 5V rail. Connect LDR AO to A0, Front IR OUT to D2, and Rear IR OUT to D3.',
+        warning: null
+      },
+      {
+        title: 'NodeMCU Wi-Fi + Safe 5V-to-3.3V Bridge',
+        tag: '3.3V Wi-Fi',
+        camera: { pos: [-3, 12, 4], target: [-1.5, 1, -4.5] },
+        summary: 'Power NodeMCU via VIN (Buck 5.0V) and GND. Route Arduino Pin D12 through the 3× 1kΩ resistor divider on the breadboard so NodeMCU D6 receives a safe 3.33V signal.',
+        warning: 'WI-FI SAFETY: Never plug 5V into NodeMCU 3V3 pin, and never wire Arduino D12 straight to D6 without the 1kΩ resistor divider!'
+      },
+      {
+        title: 'Final Pre-Power-On Safety Checklist',
+        tag: 'Final Check',
+        camera: { pos: [16, 22, 24], target: [0, 1.5, 0] },
+        summary: 'Every wire is now complete! Verify all 5 safety checks below before flipping the Red Rocker Switch ON:',
+        warning: null,
+        isChecklist: true
+      }
+    ];
+
+    // =========================================================================
+    // 7. STATE & UI RENDERING
+    // =========================================================================
+    let currentStep = 0;
+    let isolatedWireId = null;
+    let activeZoneFilter = 'ALL';
+
+    // Smooth camera glide state
+    let camAnim = null;
+    function glideCamera(posArr, targetArr) {
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: new THREE.Vector3(...posArr),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(...targetArr),
+        progress: 0
+      };
+    }
+
+    function setCameraPreset(preset) {
+      const presets = {
+        full:  { pos: [16, 22, 24], target: [0, 1.5, 0] },
+        top:   { pos: [0, 32, 0.1], target: [0, 0, 0] },
+        power: { pos: [-4, 15, 16], target: [-4, 1, 3] },
+        l298n: { pos: [-14, 14, 6], target: [-7, 1.2, -2] },
+        relay: { pos: [16, 14, 5],  target: [8, 1.2, -3] },
+        wifi:  { pos: [-3, 12, 3],  target: [-1.5, 1, -4.5] }
+      };
+      if (presets[preset]) glideCamera(presets[preset].pos, presets[preset].target);
+    }
+
+    function toggleLabels() {
+      labelsVisible = !labelsVisible;
+      const btn = document.getElementById('toggle-labels-btn');
+      btn.textContent = labelsVisible ? 'Labels: ON' : 'Labels: OFF';
+      btn.classList.toggle('bg-sky-600/90', labelsVisible);
+      btn.classList.toggle('bg-slate-700', !labelsVisible);
+      labelsLayer.style.display = labelsVisible ? 'block' : 'none';
+    }
+
+    function setZoneFilter(zone) {
+      activeZoneFilter = zone;
+      isolatedWireId = null;
+      document.querySelectorAll('.zone-pill').forEach((btn) => {
+        const isAct = btn.dataset.zone === zone;
+        btn.classList.toggle('ring-2', isAct);
+        btn.classList.toggle('ring-white', isAct);
+      });
+      updateWireVisibility();
+    }
+
+    function isolateWire(wireId) {
+      isolatedWireId = (isolatedWireId === wireId) ? null : wireId;
+      document.querySelectorAll('.wire-card').forEach((c) => {
+        c.classList.toggle('active', c.dataset.wireId === isolatedWireId);
+      });
+      if (isolatedWireId) {
+        const wObj = wireObjects.find((o) => o.data.id === isolatedWireId);
+        if (wObj) {
+          const mid = wObj.curve.getPoint(0.5);
+          glideCamera([mid.x + 7, mid.y + 10, mid.z + 10], [mid.x, mid.y, mid.z]);
+        }
+      }
+      updateWireVisibility();
+    }
+
+    function updateWireVisibility() {
+      wireObjects.forEach((o) => {
+        const w = o.data;
+        const inStep = w.step === currentStep;
+        const pastStep = w.step < currentStep;
+        const isFinal = currentStep === 9;
+        const matchesZone = (activeZoneFilter === 'ALL' || w.zone === activeZoneFilter);
+
+        if (isolatedWireId) {
+          const isIso = w.id === isolatedWireId;
+          o.mesh.visible = isIso || pastStep || inStep;
+          o.mat.opacity = isIso ? 1.0 : 0.12;
+          o.mat.emissiveIntensity = isIso ? 0.85 : 0.0;
+          o.pulse.visible = isIso;
+          return;
+        }
+
+        if (currentStep === 0) {
+          o.mesh.visible = false;
+          o.pulse.visible = false;
+          return;
+        }
+
+        if (isFinal) {
+          o.mesh.visible = true;
+          o.mat.opacity = matchesZone ? 0.95 : 0.1;
+          o.mat.emissiveIntensity = matchesZone ? 0.35 : 0.0;
+          o.pulse.visible = matchesZone && activeZoneFilter !== 'ALL';
+        } else if (inStep) {
+          o.mesh.visible = true;
+          o.mat.opacity = matchesZone ? 1.0 : 0.15;
+          o.mat.emissiveIntensity = matchesZone ? 0.7 : 0.0;
+          o.pulse.visible = matchesZone;
+        } else if (pastStep) {
+          o.mesh.visible = true;
+          o.mat.opacity = matchesZone ? 0.25 : 0.06;
+          o.mat.emissiveIntensity = 0.0;
+          o.pulse.visible = false;
+        } else {
+          o.mesh.visible = false;
+          o.pulse.visible = false;
+        }
+      });
+    }
+
+    function renderStepUI() {
+      const s = STEPS[currentStep];
+      isolatedWireId = null;
+      document.getElementById('step-counter').textContent = `Step ${currentStep} of ${STEPS.length - 1}`;
+      document.getElementById('step-zone-tag').textContent = s.tag;
+      document.getElementById('progress-bar').style.width = `${((currentStep + 1) / STEPS.length) * 100}%`;
+      document.getElementById('prev-btn').disabled = currentStep === 0;
+      document.getElementById('next-btn').disabled = currentStep === STEPS.length - 1;
+
+      // Render Step Dots
+      const dotsEl = document.getElementById('step-dots');
+      dotsEl.innerHTML = STEPS.map((_, idx) => `
+        <button onclick="goToStep(${idx})" title="Step ${idx}" class="h-1.5 flex-1 rounded-full transition ${
+          idx === currentStep ? 'bg-sky-400' : idx < currentStep ? 'bg-emerald-500/70' : 'bg-slate-800 hover:bg-slate-700'
+        }"></button>
+      `).join('');
+
+      // Build Step Content
+      const stepWires = WIRES_DATA.filter((w) => w.step === currentStep);
+      let html = `
+        <div>
+          <h2 class="text-lg font-extrabold text-white leading-snug">${s.title}</h2>
+          <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${s.summary}</p>
+        </div>
+      `;
+
+      if (s.warning) {
+        html += `
+          <div class="p-3 rounded-xl bg-amber-500/12 border border-amber-500/40 text-xs text-amber-200 flex gap-2.5 items-start">
+            <span class="text-base leading-none">⚠️</span>
+            <span class="leading-relaxed font-medium">${s.warning}</span>
+          </div>
+        `;
+      }
+
+      if (s.extraHtml) html += s.extraHtml;
+
+      if (stepWires.length > 0) {
+        html += `
+          <div class="pt-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Wires in this Step (${stepWires.length})</span>
+              <span class="text-[10px] text-sky-400">Click any wire to zoom &amp; isolate</span>
+            </div>
+            <div class="space-y-2">
+              ${stepWires.map((w, i) => `
+                <div onclick="isolateWire('${w.id}')" data-wire-id="${w.id}" class="wire-card cursor-pointer p-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 transition">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-full shrink-0 border border-white/30" style="background:${w.color}"></span>
+                      <span class="text-xs font-bold text-white">${i + 1}. ${w.title}</span>
+                    </div>
+                    <span class="text-[10px] mono font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">${w.zone.replace('_', ' ')}</span>
+                  </div>
+                  <div class="mono text-[11px] text-sky-300 mb-1">${w.fromLbl} &rarr; ${w.toLbl}</div>
+                  <div class="text-[11px] text-slate-400 leading-snug">${w.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (s.isChecklist) {
+        const checks = [
+          'LM2596 Buck Converter output is verified at exactly 5.0V (not 12V).',
+          'Top (+) rail (Arduino 5V) and Bottom (+) rail (Buck 5V) are NOT connected together.',
+          'L298N 5V blue screw terminal is completely EMPTY.',
+          '12V battery wire goes to Arduino VIN (never 5V) and NodeMCU gets 5.0V on VIN (never 3V3).',
+          'Arduino D12 passes through the 3× 1kΩ resistor divider before reaching NodeMCU D6.'
+        ];
+        html += `
+          <div class="space-y-2">
+            ${checks.map((c, idx) => `
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 cursor-pointer hover:border-emerald-500/50 transition">
+                <input type="checkbox" onchange="checkAllVerified()" class="safety-chk mt-0.5 w-4 h-4 accent-emerald-500 rounded shrink-0" />
+                <span class="text-xs text-slate-200 leading-snug">${c}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div id="ready-banner" class="hidden p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-xs text-emerald-200 space-y-1.5">
+            <div class="font-bold text-emerald-300 text-sm">✅ ALL CHECKS PASSED — SAFE TO POWER ON!</div>
+            <div>1. Flip the <b>Red Rocker Switch ON</b>.</div>
+            <div>2. On your phone, join Wi-Fi <span class="mono bg-slate-900 px-1.5 py-0.5 rounded text-white">SolarBot_WiFi</span> (Pass: <span class="mono">12345678</span>).</div>
+            <div>3. Open Chrome/Safari and visit <span class="mono bg-slate-900 px-1.5 py-0.5 rounded text-sky-300">192.168.4.1</span> to view live Serial Monitor logs!</div>
+          </div>
+        `;
+      }
+
+      document.getElementById('step-content').innerHTML = html;
+      glideCamera(s.camera.pos, s.camera.target);
+      updateWireVisibility();
+    }
+
+    function checkAllVerified() {
+      const all = Array.from(document.querySelectorAll('.safety-chk')).every((el) => el.checked);
+      const banner = document.getElementById('ready-banner');
+      if (banner) banner.classList.toggle('hidden', !all);
+    }
+
+    function goToStep(idx) {
+      currentStep = Math.max(0, Math.min(STEPS.length - 1, idx));
+      renderStepUI();
+    }
+    function nextStep() { goToStep(currentStep + 1); }
+    function prevStep() { goToStep(currentStep - 1); }
+
+    // =========================================================================
+    // 8. RAYCASTING (CLICKABLE 3D COMPONENTS)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 6) return; // Ignore drag orbits
+
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.compInfo) {
+        const info = hits[0].object.userData.compInfo;
+        document.getElementById('pop-title').textContent = info.name;
+        document.getElementById('pop-voltage').textContent = info.voltage;
+        document.getElementById('pop-pins').textContent = info.pins;
+        document.getElementById('pop-tip').textContent = info.tip;
+        document.getElementById('comp-popover').classList.remove('hidden');
+      }
+    });
+
+    function closePopover() {
+      document.getElementById('comp-popover').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 9. ANIMATION LOOP & RESIZE
+    // =========================================================================
+    function onResize() {
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    const projVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Smooth camera glide
+      if (camAnim) {
+        camAnim.progress = Math.min(1, camAnim.progress + 0.045);
+        const ease = 1 - Math.pow(1 - camAnim.progress, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (camAnim.progress >= 1) camAnim = null;
+      }
+
+      controls.update();
+
+      // Animate glowing signal pulses along active wires
+      wireObjects.forEach((o) => {
+        if (o.pulse.visible) {
+          o.t = (o.t + 0.012) % 1;
+          o.curve.getPoint(o.t, o.pulse.position);
+        }
+      });
+
+      // Update 3D floating HTML labels
+      if (labelsVisible) {
+        const w = wrapper.clientWidth;
+        const h = wrapper.clientHeight;
+        labelItems.forEach((item) => {
+          projVec.copy(item.anchor).project(camera);
+          if (projVec.z > 1) {
+            item.el.style.opacity = '0';
+          } else {
+            item.el.style.opacity = '1';
+            item.el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
+            item.el.style.top  = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Initialize on load
+    window.onload = function () {
+      renderStepUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
